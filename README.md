@@ -28,12 +28,34 @@ The Mac had moved from 27.2.1 to 27.3.1 about five days earlier. The table uses 
 |---|---|---|
 | −4:45 to −4:33 | iCloud Photos service `cloudphotod` logged resource download requests. | Unified log |
 | −4:19 | `mediaanalysisd` created an AVC compression session. `VTEncoderXPCService` started an AVC session within milliseconds. | Unified log |
-| −4:18 | The compression session finalized with 335 frames encoded and zero dropped. Photos analysis properties were published for four assets shortly afterwards. | Unified log |
-| About −0:01 | The encoder driver thread and an encoder service thread last ran around this time. Both were waiting when sampled. | Panic thread snapshot, approximate |
+| −4:18 | The client reported 335 frames encoded and zero dropped as it invalidated the compression session. Photos analysis properties were published for four assets shortly afterwards. | Unified log |
+| At capture | The encoder service was waiting inside a release call into AppleAVE2. | Panic thread snapshot |
 | 0:00 | DART reported an invalid write mapping. The kernel panicked. | Panic report |
 | +0:20 | The next boot began. The Mac subsequently displayed a restart notice. | Boot time and system dialog |
 
-The last scheduling times do not establish that a frame was being encoded at the instant of failure. No identifier ties a particular download to the completed encoding session or the failed write. Logs may omit activity.
+Thread scheduling fields cannot establish the exact time of the last frame or the duration of the wait. No identifier ties a particular download to the completed encoding session or the failed write. Logs may omit activity.
+
+## Seven slow encoder teardowns before the panic
+
+The encoder service logged seven consecutive `AVE_Plugin_AVC_Finalize Exit` warnings in one burst about four and a half minutes before the panic. More than 99.9% of the elapsed time in each call fell inside `AVE_Session_AVC_Destroy`.
+
+| Same-day comparison | Matched calls | Median Finalize | Longest Finalize | Next StartSession returned before prior Destroy |
+|---|---:|---:|---:|---:|
+| Warning burst | 7 | 272 ms | 2,864 ms | 7 of 7 |
+| Other calls | 107 | 5.0 ms | 14.5 ms | 0 of 107 |
+
+For each warning, the next session's start call returned **18–29 ms before** the previous teardown returned. In the other observations the order was reversed. Restricting the comparison to adjacent session numbers within 45 seconds in the same process left 7 of 7 versus 0 of 89.
+
+**How the timing was measured.** Of 117 client-side session completions associated with background media analysis, 114 could be paired with complete Finalize and Destroy spans and a subsequent StartSession return. Entry and exit records were matched within each process by thread and object using the encoder's internal clock. Three incomplete observations were excluded, including the last two before the panic and one in a later batch without a panic. Missing records alone cannot establish a hang.
+
+**What connects this to the snapshot?** The thread that logged the longest warning was also in the following call path in the panic snapshot. It belonged to the encoder service connected to `mediaanalysisd`. A different kernel thread reported the DART fault.
+
+```text
+vtsbe_Finalize → _CFRelease → FigBaseObjectFinalize
+  → AppleVideoEncoder → IOConnectCallStructMethod → AppleAVE2
+```
+
+**What remains open?** The last observed client completion preceded the panic by about 258 seconds, and the final 12 seconds of unified logs were incomplete. A thread can serve many sessions. The data cannot tie the invalid write to a particular session or establish that overlap caused the fault. All seven warnings came from one burst in a single incident. A useful comparison would be whether the same ordering occurs on unaffected systems with AppleAVE2 913.71.1.
 
 ## How the evidence was checked
 
