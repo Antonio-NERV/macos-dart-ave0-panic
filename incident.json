@@ -1,0 +1,36 @@
+{
+  "scope": "One observed panic, no controlled reproduction",
+  "hardware": "Apple M5 Pro",
+  "os": "macOS 27.3.1",
+  "build": "26C91",
+  "signature": {
+    "device": "dart-ave0",
+    "unit": "DART(CPUDART)",
+    "fault": "SID 0 PTE invalid exception on write",
+    "source": "AppleT8110DART.cpp:2407",
+    "panicked_task": "kernel_task",
+    "backtrace_driver": "com.apple.driver.AppleT8110DART"
+  },
+  "snapshot": {
+    "memory_pressure": false,
+    "compressor_status": "OK",
+    "swap_space_status": "OK",
+    "encoder_driver": "AppleAVE2",
+    "encoder_service": "VTEncoderXPCService",
+    "same_coalition_as": "mediaanalysisd"
+  },
+  "timeline": [
+    {"seconds": -285, "source": "unified_log", "event": "First cloudphotod resource download request seen in the inspected window"},
+    {"seconds": -273, "source": "unified_log", "event": "Last cloudphotod resource download activity seen in the inspected window"},
+    {"seconds": -259, "source": "unified_log", "event": "mediaanalysisd creates an AVC compression session and the encoder service starts AVC encoding"},
+    {"seconds": -258, "source": "unified_log", "event": "Session finalized", "encoded_frames": 335, "dropped_frames": 0},
+    {"seconds": -258, "source": "unified_log", "event": "Photos media analysis properties published for four assets"},
+    {"seconds": -1, "source": "stackshot_estimate", "event": "AVE_Drv and an encoder service thread last scheduled, both waiting in the snapshot"},
+    {"seconds": 0, "source": "panic_wall_time", "event": "Invalid device write mapping reported, kernel panic"},
+    {"seconds": 20, "source": "next_boot_time", "event": "Next boot began"}
+  ],
+  "reproduction": "unknown",
+  "root_cause": "undetermined",
+  "icloud_photos_causality": "unproven",
+  "verified_fix": null
+}
